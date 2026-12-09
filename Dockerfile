@@ -20,10 +20,12 @@ ENV PIP_NO_INPUT=1
 # FIX 9.12.2026 (build #6): Die 5.10.0-Basis hat KEINEN C++-Compiler —
 # insightface kompiliert C-Erweiterungen und starb mit
 # "No such file or directory: 'x86_64-linux-gnu-g++'" (build #4-Log).
-# build-essential = gcc + g++ + make + libc-dev. Muss VOR jedem pip-Bau
-# von Quellpaketen stehen (die 5.8.6-Basis hatte die Tools noch drin).
+# FIX 9.12.2026 (build #12): Zusätzlich python3-DEV-Header — der Compile
+# lief schon sauber durch cythonize+numpy 1.26, starb dann aber an
+# "fatal error: Python.h: No such file or directory" (build #11-Log).
+# build-essential = gcc + g++ + make + libc-dev; python3-dev = Python.h.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential \
+    && apt-get install -y --no-install-recommends build-essential python3-dev \
     && rm -rf /var/lib/apt/lists/*
 
 # ReActor: the GitHub repo was disabled by GitHub staff; the author's
