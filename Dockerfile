@@ -66,7 +66,13 @@ RUN set -eux; \
 # Der Import-Check am Ende bleibt HART: kein kaputtes Image verlaesst mehr den Build.
 RUN cd /comfyui && python --version && python custom_nodes/comfyui-reactor-node/install.py
 RUN python -c "import insightface; print('SCHRITT OK: insightface', insightface.__version__, 'schon nach install.py da')" || echo "WARN: insightface fehlt nach install.py — expliziter Nachbau folgt"
-RUN python -m pip install --no-cache-dir --upgrade "cython<3" onnx setuptools wheel \
+# FIX 9.12.2026 (build #11): cythonize-Abbruch "Python objects cannot be cast to
+# pointers of primitive types" in mesh_core_cython.pyx = insightface 0.7.3's alter
+# Buffer-Syntax baut NICHT gegen numpy 2.x. Klassisches Rezept: numpy 1.26.4 pinnen
+# (mit ComfyUI, onnxruntime, opencv kompatibel — alles dual-compat), insightface
+# dagegen bauen UND laufen lassen (ABI muss konsistent sein). Der harte Sanity-
+# Import weiter unten faengt einen cv2/numpy-Missmatch beim Build ab.
+RUN python -m pip install --no-cache-dir --upgrade "cython<3" onnx setuptools wheel "numpy==1.26.4" \
     && python -c "import Cython, numpy, setuptools; print('cython', Cython.__version__, '| numpy', numpy.__version__, '| setuptools', setuptools.__version__)"
 # FIX 9.12.2026 (build #7): pip-Build-Isolation war der Grund, warum der cython<3-Pin
 # nichts brachte: pip baute insightface in einer ISOLIERTEN Umgebung mit frischem
