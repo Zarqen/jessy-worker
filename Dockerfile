@@ -17,6 +17,15 @@ ARG IPADAPTER_COMMIT=a0f451a5113cf9becb0847b92884cb10cbdec0ef
 ENV PIP_NO_INPUT=1
 
 # ------------------------------------------------------------------ nodes --
+# FIX 9.12.2026 (build #6): Die 5.10.0-Basis hat KEINEN C++-Compiler —
+# insightface kompiliert C-Erweiterungen und starb mit
+# "No such file or directory: 'x86_64-linux-gnu-g++'" (build #4-Log).
+# build-essential = gcc + g++ + make + libc-dev. Muss VOR jedem pip-Bau
+# von Quellpaketen stehen (die 5.8.6-Basis hatte die Tools noch drin).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential \
+    && rm -rf /var/lib/apt/lists/*
+
 # ReActor: the GitHub repo was disabled by GitHub staff; the author's
 # official home is now Codeberg (same author, same project).
 RUN git clone https://codeberg.org/Gourieff/comfyui-reactor-node.git \
