@@ -66,13 +66,17 @@ RUN set -eux; \
 # Der Import-Check am Ende bleibt HART: kein kaputtes Image verlaesst mehr den Build.
 RUN cd /comfyui && python --version && python custom_nodes/comfyui-reactor-node/install.py
 RUN python -c "import insightface; print('SCHRITT OK: insightface', insightface.__version__, 'schon nach install.py da')" || echo "WARN: insightface fehlt nach install.py — expliziter Nachbau folgt"
-RUN python -m pip install --no-cache-dir "cython<3" onnx
+RUN python -m pip install --no-cache-dir --upgrade "cython<3" onnx setuptools wheel \
+    && python -c "import Cython, numpy, setuptools; print('cython', Cython.__version__, '| numpy', numpy.__version__, '| setuptools', setuptools.__version__)"
 # FIX 9.12.2026 (build #7): pip-Build-Isolation war der Grund, warum der cython<3-Pin
 # nichts brachte: pip baute insightface in einer ISOLIERTEN Umgebung mit frischem
 # Cython 3.x — insightfaces alte .pyx ist Cython-3-inkompatibel (g++-Fehler in
 # mesh_core_cython.cpp). --no-build-isolation zwingt den Build, den gepinnten Cython
 # 0.29.x + das numpy aus dem Image zu nutzen. Python 3.12: longintrepr.h existiert
 # dort noch (erst 3.13 intern) — Cython 0.29 Code kompiliert sauber.
+# FIX 9.12.2026 (build #9): "metadata-generation-failed" nach 2 s = PEP-517-Backend
+# importiert setuptools, und py3.12-Umgebungen liefern setuptools NICHT mehr mit.
+# Deshalb setuptools+wheel explizit (mit --upgrade) VOR dem insightface-Bau + Versionen loggen.
 RUN python -c "import insightface" || python -m pip install --no-cache-dir --no-build-isolation --force-reinstall --no-deps "insightface==0.7.3"
 RUN python -c "import sys, numpy; import insightface, onnxruntime; print('py', sys.version.split()[0], '| numpy', numpy.__version__, '| insightface', insightface.__version__, '| onnxruntime', onnxruntime.__version__, 'OK')"
 
