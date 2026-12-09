@@ -52,9 +52,13 @@ RUN set -eux; \
 # FIX 9.12.2026: insightface can silently fail to build on the 5.10.0 base
 # (metadata written, import broken). Force a clean reinstall and HARD-FAIL
 # the build if the module does not import -- never ship a broken image again.
+# FIX 2 (9.12.2026, nach rotem Build #3): insightface==0.7.3 kompiliert NICHT
+# mit Cython 3.x (klassiker) -> cython<3 VOR dem insightface-Build pinnen.
+# Build nutzt das numpy der Runtime-Umgebung (kein Build-Isolation-Konflikt).
 RUN cd /comfyui && python custom_nodes/comfyui-reactor-node/install.py \
+    && python -m pip install --no-cache-dir "cython<3" \
     && python -m pip install --no-cache-dir --force-reinstall --no-deps "insightface==0.7.3" onnx \
-    && python -c "import insightface, onnxruntime; print('insightface', insightface.__version__, '| onnxruntime', onnxruntime.__version__, 'OK')"
+    && python -c "import sys, numpy; import insightface, onnxruntime; print('py', sys.version.split()[0], '| numpy', numpy.__version__, '| insightface', insightface.__version__, '| onnxruntime', onnxruntime.__version__, 'OK')"
 
 # ------------------------------------------------------ IPAdapter models --
 RUN set -eux; \
