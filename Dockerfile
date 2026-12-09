@@ -86,12 +86,15 @@ RUN python -m pip install --no-cache-dir --upgrade "cython<3" onnx setuptools wh
 # importiert setuptools, und py3.12-Umgebungen liefern setuptools NICHT mehr mit.
 # Deshalb setuptools+wheel explizit (mit --upgrade) VOR dem insightface-Bau + Versionen loggen.
 RUN python -c "import insightface" || python -m pip install --no-cache-dir --no-build-isolation --force-reinstall --no-deps "insightface==0.7.3"
-# FIX 9.12.2026 (build #13): insightface lief mit --no-deps (numpy-Schutz), also fehlen
-# seine Laufzeit-Abhaengigkeiten. Der Import-Check starb an "No module named 'skimage'".
-# scikit-image (skimage.transform fuer face_align) + easydict + scipy decken den
-# kompletten Import-Pfad von insightface.model_zoo ab. numpy bleibt auf 1.26.4
-# (scikit-image/scipy akzeptieren das — pip loest dagegen, upgradet es nicht).
-RUN python -m pip install --no-cache-dir scikit-image easydict scipy
+# FIX 9.12.2026 (build #14, nach build #13-Debakel): scikit-image 0.26 zog numpy
+# HEIMLICH auf 2.5.5 hoch -> insightface (gegen 1.26 kompiliert) ABI-brochen
+# ("numpy.dtype size changed, Expected 96, got 88"). Lektion: numpy-Pin muss in
+# JEDER pip-Zeile stehen. Alle Laufzeit-Depots auf numpy-1.26-kompatible Versionen
+# gepinnt (skimage<0.25, scipy 1.14.1, sklearn 1.5.2 — alle akzeptieren 1.26.4),
+# numpy selbst mitgepinnt => der Resolver KANN nichts mehr hochziehen.
+# scikit-learn kam ins Spiel weil pip es als insightface-Pflichtdep meldete (build #13-Warnung).
+RUN python -m pip install --no-cache-dir "numpy==1.26.4" "scikit-image<0.25" "scipy==1.14.1" "scikit-learn==1.5.2" easydict \
+    && python -c "import numpy, skimage, sklearn, scipy, easydict; print('runtime-deps OK | numpy', numpy.__version__, '| skimage', skimage.__version__, '| sklearn', sklearn.__version__, '| scipy', scipy.__version__)"
 RUN python -c "import sys, numpy; import insightface, onnxruntime; print('py', sys.version.split()[0], '| numpy', numpy.__version__, '| insightface', insightface.__version__, '| onnxruntime', onnxruntime.__version__, 'OK')"
 
 # ------------------------------------------------------ IPAdapter models --
