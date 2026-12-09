@@ -86,6 +86,12 @@ RUN python -m pip install --no-cache-dir --upgrade "cython<3" onnx setuptools wh
 # importiert setuptools, und py3.12-Umgebungen liefern setuptools NICHT mehr mit.
 # Deshalb setuptools+wheel explizit (mit --upgrade) VOR dem insightface-Bau + Versionen loggen.
 RUN python -c "import insightface" || python -m pip install --no-cache-dir --no-build-isolation --force-reinstall --no-deps "insightface==0.7.3"
+# FIX 9.12.2026 (build #13): insightface lief mit --no-deps (numpy-Schutz), also fehlen
+# seine Laufzeit-Abhaengigkeiten. Der Import-Check starb an "No module named 'skimage'".
+# scikit-image (skimage.transform fuer face_align) + easydict + scipy decken den
+# kompletten Import-Pfad von insightface.model_zoo ab. numpy bleibt auf 1.26.4
+# (scikit-image/scipy akzeptieren das — pip loest dagegen, upgradet es nicht).
+RUN python -m pip install --no-cache-dir scikit-image easydict scipy
 RUN python -c "import sys, numpy; import insightface, onnxruntime; print('py', sys.version.split()[0], '| numpy', numpy.__version__, '| insightface', insightface.__version__, '| onnxruntime', onnxruntime.__version__, 'OK')"
 
 # ------------------------------------------------------ IPAdapter models --
