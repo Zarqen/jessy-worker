@@ -49,7 +49,12 @@ RUN set -eux; \
 # install.py pip-installs onnxruntime-gpu + requirements.txt into the venv.
 # It runs headless: folder_paths resolves because we run from /comfyui, and
 # with no GPU visible at build time it installs the latest onnxruntime-gpu.
-RUN cd /comfyui && python custom_nodes/comfyui-reactor-node/install.py
+# FIX 9.12.2026: insightface can silently fail to build on the 5.10.0 base
+# (metadata written, import broken). Force a clean reinstall and HARD-FAIL
+# the build if the module does not import -- never ship a broken image again.
+RUN cd /comfyui && python custom_nodes/comfyui-reactor-node/install.py \
+    && python -m pip install --no-cache-dir --force-reinstall --no-deps "insightface==0.7.3" onnx \
+    && python -c "import insightface, onnxruntime; print('insightface', insightface.__version__, '| onnxruntime', onnxruntime.__version__, 'OK')"
 
 # ------------------------------------------------------ IPAdapter models --
 RUN set -eux; \
@@ -82,8 +87,9 @@ RUN set -eux; \
     test -s /comfyui/models/clip_vision/CLIP-ViT-H-14-laion2B-s32B-b79K.safetensors; \
     test -s /comfyui/models/facerestore_models/codeformer-v0.1.0.pth
 
-RUN python -c "import onnxruntime as ort, cv2, numpy, onnx; \
+RUN python -c "import onnxruntime as ort, cv2, numpy, onnx, insightface; \
 print('onnxruntime', ort.__version__); \
+print('insightface', insightface.__version__); \
 print('providers:', ort.get_available_providers()); \
 assert 'CUDAExecutionProvider' in ort.get_available_providers(), 'CUDAExecutionProvider missing'; \
 print('cv2', cv2.__version__, '| numpy', numpy.__version__, '| onnx', onnx.__version__)"
