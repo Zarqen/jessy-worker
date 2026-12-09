@@ -49,16 +49,17 @@ RUN set -eux; \
 # install.py pip-installs onnxruntime-gpu + requirements.txt into the venv.
 # It runs headless: folder_paths resolves because we run from /comfyui, and
 # with no GPU visible at build time it installs the latest onnxruntime-gpu.
-# FIX 9.12.2026: insightface can silently fail to build on the 5.10.0 base
-# (metadata written, import broken). Force a clean reinstall and HARD-FAIL
-# the build if the module does not import -- never ship a broken image again.
-# FIX 2 (9.12.2026, nach rotem Build #3): insightface==0.7.3 kompiliert NICHT
-# mit Cython 3.x (klassiker) -> cython<3 VOR dem insightface-Build pinnen.
-# Build nutzt das numpy der Runtime-Umgebung (kein Build-Isolation-Konflikt).
-RUN cd /comfyui && python custom_nodes/comfyui-reactor-node/install.py \
-    && python -m pip install --no-cache-dir "cython<3" \
-    && python -m pip install --no-cache-dir --force-reinstall --no-deps "insightface==0.7.3" onnx \
-    && python -c "import sys, numpy; import insightface, onnxruntime; print('py', sys.version.split()[0], '| numpy', numpy.__version__, '| insightface', insightface.__version__, '| onnxruntime', onnxruntime.__version__, 'OK')"
+# FIX 9.12.2026 (build #5): insightface-Install in DIAGNOSE-LAYER zerlegt. Vorher eine
+# grosse RUN-Kette: buildx nannte nie den Teilschritt, der scheiterte. Jetzt: jedes
+# Layer einzeln -> Actions-Log zeigt exakt den Schritt + volle pip-Fehlerzeilen.
+# Python-Version wird mitgeloggt (cython<3 hat keine py3.13-Wheels — Faelle trennen).
+# install.py laeuert zuerst; NUR wenn insightface danach fehlt, expliziter Nachbau.
+# Der Import-Check am Ende bleibt HART: kein kaputtes Image verlaesst mehr den Build.
+RUN cd /comfyui && python --version && python custom_nodes/comfyui-reactor-node/install.py
+RUN python -c "import insightface; print('SCHRITT OK: insightface', insightface.__version__, 'schon nach install.py da')" || echo "WARN: insightface fehlt nach install.py — expliziter Nachbau folgt"
+RUN python -m pip install --no-cache-dir "cython<3" onnx
+RUN python -c "import insightface" || python -m pip install --no-cache-dir --force-reinstall --no-deps "insightface==0.7.3"
+RUN python -c "import sys, numpy; import insightface, onnxruntime; print('py', sys.version.split()[0], '| numpy', numpy.__version__, '| insightface', insightface.__version__, '| onnxruntime', onnxruntime.__version__, 'OK')"
 
 # ------------------------------------------------------ IPAdapter models --
 RUN set -eux; \
